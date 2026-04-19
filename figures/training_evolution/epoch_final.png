@@ -1,0 +1,153 @@
+import torch
+import torch.nn as nn
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.special import sph_harm, eval_genlaguerre, factorial
+
+# Set device
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+import matplotlib
+matplotlib.rcParams['mathtext.fontset'] = 'stix'
+matplotlib.rcParams['font.family'] = 'STIXGeneral'
+
+# Constants
+a0 = 1.0  # Bohr radius
+
+# ========================================
+#           Theoretical Wavefunction
+# ========================================
+def psi_analytic(n, l, m, r, theta, phi):
+    # Radial part
+    rho = 2 * r / (n * a0)
+    norm = np.sqrt((2 / (n * a0))**3 * factorial(n - l - 1) / (2 * n * factorial(n + l)))
+    radial = norm * np.exp(-rho / 2) * rho**l * eval_genlaguerre(n - l - 1, 2*l + 1, rho)
+    
+    # Angular part
+    angular = sph_harm(m, l, phi, theta)
+    return radial * angular
+
+# ========================================
+#              Neural Network
+# ========================================
+class MiniWFCNet(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Linear(3, 64),
+            nn.Tanh(),
+            nn.Linear(64, 64),
+            nn.Tanh(),
+            nn.Linear(64, 2)  # output: [Re, Im]
+        )
+
+    def forward(self, x):
+        return self.net(x)
+
+# ========================================
+#           Training Grid & Data
+# ========================================
+def generate_grid_points(n_pts=100):
+    x = np.linspace(-35, 35, n_pts)
+    y = np.linspace(-35, 35, n_pts)
+    X, Y = np.meshgrid(x, y)
+    Z = np.zeros_like(X)
+
+    r = np.sqrt(X**2 + Y**2 + Z**2)
+    phi = np.arccos(np.divide(Z, r, where=r!=0))
+    theta = np.arctan2(Y, X)
+
+    psi = psi_analytic(4, 3, -1, r, theta, phi)
+    psi_real = np.real(psi)
+    psi_imag = np.imag(psi)
+    psi_stack = np.stack([psi_real, psi_imag], axis=-1)
+
+    coords = np.stack([X, Y, Z], axis=-1).reshape(-1, 3)
+    psi_target = psi_stack.reshape(-1, 2)
+
+    return torch.tensor(coords, dtype=torch.float32), torch.tensor(psi_target, dtype=torch.float32), X, Y
+
+# ========================================
+#           Plotting Function
+# ========================================
+def plot_prediction(model, coords, X, Y, psi_true, epoch):
+    with torch.no_grad():
+        preds = model(coords.to(device)).cpu().numpy()
+
+    # Construct complex fields
+    psi_true_complex = psi_true[:, 0].numpy() + 1j * psi_true[:, 1].numpy()
+    preds_complex = preds[:, 0] + 1j * preds[:, 1]
+
+    # Compute probability densities
+    prob_true = np.abs(psi_true_complex.reshape(X.shape))**2
+    prob_pred = np.abs(preds_complex.reshape(X.shape))**2
+    residuals = np.abs(prob_pred - prob_true)
+
+    # Use only the true wavefunction for colorbar range
+    vmin = prob_true.min()
+    vmax = prob_true.max()
+
+    # Set up consistent layout
+    fig = plt.figure(figsize=(15, 5))
+    gs = fig.add_gridspec(1, 4, width_ratios=[1, 1, 0.05, 1], wspace=0.3)
+
+    ax0 = fig.add_subplot(gs[0])
+    ax1 = fig.add_subplot(gs[1])
+    ax2 = fig.add_subplot(gs[3])
+
+    # First plot: true
+    im0 = ax0.imshow(prob_true, origin='lower', extent=(-35, 35, -35, 35), vmin=vmin, vmax=vmax)
+    ax0.set_title("2D Theoretical")
+    ax0.set_xlabel("x")
+    ax0.set_ylabel("y")
+
+    # Second plot: predicted (same color scale as analytical)
+    im1 = ax1.imshow(prob_pred, origin='lower', extent=(-35, 35, -35, 35), vmin=vmin, vmax=vmax)
+    ax1.set_title(f"2D Neural Network Epoch {epoch}")
+    ax1.set_xlabel("x")
+    ax1.set_ylabel("y")
+
+    # Shared colorbar (anchored to the TRUE solution)
+    cbar0 = fig.colorbar(im0, cax=fig.add_subplot(gs[2]))
+    cbar0.set_label(r"$|\psi|^2$")
+
+    # Third plot: residuals with separate colorbar
+    im2 = ax2.imshow(residuals, origin='lower', extent=(-35, 35, -35, 35), cmap='inferno')
+    ax2.set_title("2D Residuals")
+    ax2.set_xlabel("x")
+    ax2.set_ylabel("y")
+    cbar2 = fig.colorbar(im2, ax=ax2)
+    cbar2.set_label("Residuals")
+
+    plt.tight_layout()
+    plt.savefig(f"epoch_{epoch:03d}.png")
+    plt.close(fig)
+
+# ========================================
+#           Training Loop
+# ========================================
+def train_network():
+    coords, psi_target, X, Y = generate_grid_points(256)
+    dataset = torch.utils.data.TensorDataset(coords, psi_target)
+    loader = torch.utils.data.DataLoader(dataset, batch_size=512, shuffle=True)
+
+    model = MiniWFCNet().to(device)
+    optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)
+    loss_fn = nn.MSELoss()
+
+    epochs = 500
+    for epoch in range(epochs):
+        model.train()
+        for batch in loader:
+            x_batch, y_batch = batch[0].to(device), batch[1].to(device)
+            optimizer.zero_grad()
+            preds = model(x_batch)
+            loss = loss_fn(preds, y_batch)
+            loss.backward()
+            optimizer.step()
+
+        # Visualization
+        model.eval()
+        print(f"Epoch {epoch + 1}, Loss: {loss.item():.4e}")
+        plot_prediction(model, coords, X, Y, psi_target, epoch + 1)
+
+train_network()

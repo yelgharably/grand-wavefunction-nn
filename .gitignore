@@ -1,0 +1,73 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+env/
+myenv/
+.conda/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Large data files — DO NOT commit (too large for GitHub)
+data/*.npy
+data/*.csv
+data/*.npz
+data/*.pth
+data/*.pt
+data/*.h5
+
+# Trained model weights (can be released separately)
+*.pth
+*.pt
+*.weights.h5
+
+# Output directories from runs
+wfc_plots_*/
+energy_analysis_*/
+fitted_func_*/
+fourier_fit_*/
+wavefunction_err_plots_*/
+
+# Generated output files
+*.npz
+*.log
+*.dat
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*~
+
+# macOS / Windows
+.DS_Store
+desktop.ini
+Thumbs.db
+
+# LaTeX build artifacts
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.log
+*.out
+*.run.xml
+*.synctex.gz
+*.toc
+*.lof
+*.lot
+
+# Large zip archives
+*.zip

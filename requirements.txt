@@ -1,0 +1,13 @@
+torch>=2.0
+numpy>=1.24
+scipy>=1.10
+matplotlib>=3.7
+tqdm>=4.65
+pandas>=2.0
+
+# Optional: for running Jupyter notebook demo
+jupyter>=1.0
+ipykernel>=6.0
+
+# Optional: GPU support (install separately via conda or pip)
+# cupy-cuda12x>=12.0
