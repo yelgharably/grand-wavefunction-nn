@@ -256,7 +256,7 @@ Parametric approximation to the exact radial functions, fit by nonlinear least s
 
 ## References
 
-1. Elgharably, Y. (2025). *Grand Wavefunction Neural Network for Many-Body Quantum Systems.* Honors Thesis, University of Delaware.
+1. Elgharably, Y. (2025). *Grand Wavefunction Neural Network for Many-Body Quantum Systems.* Honors Thesis, Franklin and Marshall College.
 2. Pfau, D. et al. (2020). *Ab initio solution of the many-electron Schrödinger equation with deep neural networks.* Phys. Rev. Research 2, 033429.
 3. Hermann, J. et al. (2020). *Deep-neural-network solution of the electronic Schrödinger equation.* Nature Chemistry 12, 891–897.
 4. Hinton, G., Vinyals, O. & Dean, J. (2015). *Distilling the Knowledge in a Neural Network.* NIPS Workshop.
